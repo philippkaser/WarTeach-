@@ -1,35 +1,46 @@
+import { useEffect, useRef, type ReactNode } from 'react';
 import { create } from 'zustand';
-import type { ReactNode } from 'react';
 
 interface TipState {
   content: ReactNode | null;
+  owner: number;
   x: number;
   y: number;
-  show: (c: ReactNode, x: number, y: number) => void;
-  hide: () => void;
+  show: (owner: number, c: ReactNode, x: number, y: number) => void;
+  hide: (owner?: number) => void;
 }
 
-export const useTip = create<TipState>((set) => ({
+export const useTip = create<TipState>((set, get) => ({
   content: null,
+  owner: 0,
   x: 0,
   y: 0,
-  show: (content, x, y) => set({ content, x, y }),
-  hide: () => set({ content: null }),
+  show: (owner, content, x, y) => set({ owner, content, x, y }),
+  // Only the element that opened the tooltip may close it (or anyone, without an owner).
+  hide: (owner) => {
+    if (owner === undefined || get().owner === owner) set({ content: null, owner: 0 });
+  },
 }));
 
+let nextOwner = 1;
+
+// A click anywhere (which often re-renders or removes the hovered element) closes the tooltip.
+if (typeof window !== 'undefined') window.addEventListener('pointerdown', () => useTip.getState().hide(), true);
+
 export function Tip({ tip, children, className, style, as = 'span' }: { tip: ReactNode; children: ReactNode; className?: string; style?: React.CSSProperties; as?: 'span' | 'div' | 'th' | 'td' }) {
-  const show = useTip((s) => s.show);
-  const hide = useTip((s) => s.hide);
+  const id = useRef(0);
+  if (!id.current) id.current = nextOwner++;
   const Tag = as as 'span';
+  useEffect(() => () => useTip.getState().hide(id.current), []);
   return (
     <Tag
       className={className}
       style={style}
       onMouseEnter={(e) => {
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        show(tip, r.left + r.width / 2, r.bottom + 8);
+        useTip.getState().show(id.current, tip, r.left + r.width / 2, r.bottom + 8);
       }}
-      onMouseLeave={hide}
+      onMouseLeave={() => useTip.getState().hide(id.current)}
     >
       {children}
     </Tag>

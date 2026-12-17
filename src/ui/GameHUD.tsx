@@ -114,7 +114,7 @@ function StatusChips({ g, u }: { g: GameState; u: UnitState }) {
     if (u.moved === 'fallback') chips.push({ t: 'Fell back', c: 'gold', tip: 'Cannot shoot or charge this turn.' });
     if (u.moved === 'stationary' || (u.moveDone && u.moved === 'none')) chips.push({ t: 'Stationary', c: 'good', tip: 'HEAVY weapons get +1 to Hit.' });
     if (u.moved === 'normal') chips.push({ t: 'Moved', c: 'gold', tip: 'Made a Normal move this turn.' });
-    if (u.shotDone) chips.push({ t: 'Has shot', c: '', tip: '' });
+    if (u.shotDone && rangedWeapons(u).length) chips.push({ t: 'Has shot', c: '', tip: '' });
     if (u.charged) chips.push({ t: 'Charged!', c: 'good', tip: 'Fights first this turn. LANCE weapons get +1 to Wound.' });
   }
   if (u.fought && g.phase === 'fight') chips.push({ t: 'Has fought', c: '', tip: '' });
@@ -187,7 +187,8 @@ function AttackPreview({ g, a, t }: { g: GameState; a: UnitState; t: UnitState }
   const meleeSel = useStore((s) => s.meleeWeapon);
   if (g.phase === 'shooting') {
     const ws = rangedWeapons(a).filter((w) => weaponSel.includes(w.id) && !a.firedWeapons.includes(w.id));
-    if (!ws.length) return <div className="preview pv-note">Tick a weapon above to see the odds.</div>;
+    if (a.shotDone) return <div className="preview pv-note">This unit has already shot this phase.</div>;
+    if (!ws.length) return <div className="preview pv-note">Tick a weapon below to see the odds.</div>;
     return (
       <>
         {ws.map((w) => {
@@ -264,7 +265,13 @@ export function UnitPanel({ g }: { g: GameState }) {
   const f = FACTIONS[ds.faction];
   const actor = expectedActor(g);
   const mineActive = sel && shown.id === sel.id && actor !== null && sel.owner === actor && seats.includes(actor);
-  const comparing = sel && hov && hov.owner !== sel.owner && mineActive && ['shooting', 'charge', 'fight'].includes(g.phase);
+  // Preview against the hovered enemy — in the Fight phase, default to an enemy this unit is actually fighting.
+  let target = sel && hov && hov.owner !== sel.owner ? hov : null;
+  if (sel && mineActive && g.phase === 'fight' && onBoard(sel)) {
+    const engaged = engagedEnemies(g, sel);
+    if (engaged.length && (!target || !engaged.some((e) => e.id === target!.id))) target = engaged[0];
+  }
+  const comparing = sel && target && mineActive && ['shooting', 'charge', 'fight'].includes(g.phase);
 
   const rowState = (w: Weapon) => {
     if (!mineActive) return {};
@@ -292,8 +299,8 @@ export function UnitPanel({ g }: { g: GameState }) {
       </div>
       {comparing && (
         <div className="up-section">
-          <h4>ATTACK PREVIEW · vs {getDs(hov!).name}</h4>
-          <AttackPreview g={g} a={sel!} t={hov!} />
+          <h4>ATTACK PREVIEW · vs {getDs(target!).name}</h4>
+          <AttackPreview g={g} a={sel!} t={target!} />
         </div>
       )}
       <DatasheetBody ds={ds} rowState={rowState} showTip={coach} />

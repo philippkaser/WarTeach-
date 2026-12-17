@@ -124,3 +124,19 @@ describe('AI vs AI simulations', () => {
     expect(a.actions).toBe(b.actions);
   });
 });
+
+describe('tutorial scenario', () => {
+  test('scripted placements are legal and the battle starts in round 1', async () => {
+    const { tutorialState, STEPS } = await import('../src/tutorial/tutorial');
+    const { validatePosition } = await import('../src/game/queries');
+    const s = tutorialState();
+    expect(s.phase).toBe('command');
+    expect(s.round).toBe(1);
+    expect(s.active).toBe(0);
+    for (const u of s.units) {
+      expect(u.deployed).toBe(true);
+      expect(validatePosition(s, u, u.x, u.y).ok).toBe(true);
+    }
+    expect(STEPS.length).toBeGreaterThan(10);
+  });
+});

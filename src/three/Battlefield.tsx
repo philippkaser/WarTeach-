@@ -5,11 +5,10 @@ import { ToneMappingMode } from 'postprocessing';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { expectedActor } from '../game/queries';
 import type { GameState, PlayerId } from '../game/types';
 import { useStore } from '../store';
 import { makeBoardTextures } from './boardTexture';
-import { toBoard } from './coords';
+import { toBoard, toWorld } from './coords';
 import { EffectsLayer, Embers } from './Effects';
 import { DeployZones, Objectives, SelectionOverlay, UnitFootprintHint } from './Overlays';
 import { TerrainLayer } from './Terrain';
@@ -77,7 +76,6 @@ function CameraRig({ g }: { g: GameState }) {
   const seats = useStore((s) => s.seats);
   const autoCamera = useStore((s) => s.settings.autoCamera);
   const focus = useStore((s) => s.cameraFocus);
-  const actor = expectedActor(g);
   const side: PlayerId = mode === 'hotseat' ? (g.phase === 'deploy' ? g.deployNext : g.active) : (seats[0] ?? 0);
   const theta = side === 0 ? 0 : Math.PI;
   const animating = useRef(true);
@@ -87,7 +85,18 @@ function CameraRig({ g }: { g: GameState }) {
   useEffect(() => {
     if (focus) animating.current = true;
   }, [focus]);
-  void actor;
+  const size = useThree((s) => s.size);
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const wt = (window as unknown as { __wt?: Record<string, unknown> }).__wt;
+    if (!wt) return;
+    // Board inches → screen pixels, for automated browser tests.
+    wt.project = (x: number, y: number, h = 0.5) => {
+      const [X, Z] = toWorld(g, x, y);
+      const v = new THREE.Vector3(X, h, Z).project(camera);
+      return { x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height };
+    };
+  }, [camera, size, g]);
   useFrame((_, dt) => {
     const c = controls.current;
     if (!c) return;
@@ -100,11 +109,12 @@ function CameraRig({ g }: { g: GameState }) {
     let d = theta - sph.theta;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
+    // Aim a little towards the viewer's own edge so the HUD never hides their units.
     const tx = 0;
-    const tz = 0;
+    const tz = theta === 0 ? 2.2 : -2.2;
     t.x += (tx - t.x) * Math.min(1, dt * 2);
     t.z += (tz - t.z) * Math.min(1, dt * 2);
-    if (Math.abs(d) < 0.005 && Math.abs(t.x) < 0.05 && Math.abs(t.z) < 0.05) {
+    if (Math.abs(d) < 0.005 && Math.abs(t.x - tx) < 0.05 && Math.abs(t.z - tz) < 0.05) {
       animating.current = false;
       return;
     }
@@ -163,7 +173,7 @@ export function Battlefield({ game }: { game: GameState }) {
   const startZ = useStore((s) => (s.mode === 'online' && s.seats[0] === 1 ? -1 : 1));
   return (
     <Canvas
-      shadows={high}
+      shadows={high ? 'percentage' : false}
       dpr={high ? [1, 2] : 1}
       camera={{ position: [0, 30, 27 * startZ], fov: 42, near: 0.5, far: 400 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}

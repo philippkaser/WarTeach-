@@ -63,7 +63,6 @@ const FAKE: GameState = {
 } as unknown as GameState;
 
 function OddsCalc() {
-  const all = Object.values(DATASHEETS);
   const [aId, setA] = useState('oathsworn');
   const [tId, setT] = useState('skitterlings');
   const [cover, setCover] = useState(false);
@@ -90,7 +89,6 @@ function OddsCalc() {
       ))}
     </select>
   );
-  void all;
   return (
     <div className="card">
       <div className="calc">

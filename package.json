@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun run server/server.ts --dev & vite",
     "dev:client": "vite",
-    "dev:server": "bun --watch run server/server.ts",
+    "dev:server": "bun --watch run server/server.ts --dev",
     "build": "tsc -b && vite build",
     "start": "bun run build && bun run server/server.ts",
     "serve": "bun run server/server.ts",

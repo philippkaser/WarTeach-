@@ -154,7 +154,7 @@ export function TerrainPieceMesh({ t, highlight }: { t: TerrainPiece; highlight?
     <group position={[X, 0, Z]} rotation={[0, t.rot, 0]}>
       <mesh geometry={geo.body} material={terrainMat} castShadow receiveShadow />
       {(t.kind === 'ruin' || t.kind === 'crater' || highlight) && (
-        <lineSegments geometry={outline} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+        <lineSegments geometry={outline} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} onUpdate={(l) => l.computeLineDistances()}>
           <lineDashedMaterial color={highlight ?? '#d8c7a0'} transparent opacity={highlight ? 0.9 : 0.22} dashSize={0.4} gapSize={0.25} />
         </lineSegments>
       )}

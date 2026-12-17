@@ -13,7 +13,9 @@ function AIDriver() {
   const game = useStore((s) => s.game);
   const playing = useStore((s) => s.playing);
   const mode = useStore((s) => s.mode);
-  const aiHold = useTutorial((s) => s.aiHold);
+  const tutOpen = useTutorial((s) => !s.done && !s.ack);
+  // In the tutorial, the enemy's first turn waits until the recruit has read the lesson.
+  const aiHold = mode === 'tutorial' && tutOpen && !!game && game.round === 1 && game.active === 1;
   useEffect(() => {
     if (!game || game.phase === 'gameover' || playing || mode === 'online' || aiHold) return;
     const actor = expectedActor(game);

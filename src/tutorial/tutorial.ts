@@ -17,6 +17,7 @@ export interface TutStep {
   body: string[];
   task?: string;
   check?: (c: TutCtx) => boolean;
+  /** Shows a "start enemy turn" button; the AI's first turn waits for it. */
   holdAI?: boolean;
   highlight?: 'end' | 'advance';
   final?: boolean;
@@ -31,6 +32,16 @@ export const U = {
   rend: 'p1u2-rendclaws',
 };
 
+const ORDER = ['command', 'movement', 'shooting', 'charge', 'fight'];
+/** True once the player's turn in `round` has moved beyond `phase` — lessons never block a player who plays ahead. */
+function past(c: TutCtx, round: number, phase: string) {
+  const g = c.g;
+  if (g.phase === 'gameover' || g.round > round) return true;
+  if (g.round < round) return false;
+  if (g.active !== 0) return true;
+  return ORDER.indexOf(g.phase) > ORDER.indexOf(phase);
+}
+
 export const STEPS: TutStep[] = [
   {
     id: 'welcome',
@@ -40,13 +51,14 @@ export const STEPS: TutStep[] = [
       'You command the Ashen Legion (blue rings). The Verdant Maw swarm (red rings) is controlled by the AI.',
       'Camera: drag to rotate, right-drag to pan, scroll to zoom. Press Esc for the menu.',
     ],
+    check: (c) => past(c, 1, 'command'),
   },
   {
     id: 'select',
     title: 'Your first unit',
     body: ['Every group of miniatures is a UNIT. Units move and fight together.', 'Click the five armoured soldiers on the left — your Oathsworn Wardens.'],
     task: 'Select the Oathsworn Wardens.',
-    check: (c) => c.selectedId === U.wardens,
+    check: (c) => c.selectedId === U.wardens || past(c, 1, 'command'),
   },
   {
     id: 'datasheet',
@@ -56,6 +68,7 @@ export const STEPS: TutStep[] = [
       'Below are its weapons: Range, Attacks, Ballistic Skill (to-hit roll), Strength, Armour Penetration and Damage.',
       'Hover any stat or keyword to see what it means — this works everywhere in the game.',
     ],
+    check: (c) => past(c, 1, 'command'),
   },
   {
     id: 'command',
@@ -80,7 +93,7 @@ export const STEPS: TutStep[] = [
     task: 'Move the Oathsworn so they are within 3" of objective Ⅱ.',
     check: (c) => {
       const u = findUnit(c.g, U.wardens);
-      return !!u && u.moveDone && unitOCOn(c.g, u, 'obj-w') > 0;
+      return (!!u && u.moveDone && unitOCOn(c.g, u, 'obj-w') > 0) || past(c, 1, 'movement');
     },
   },
   {
@@ -93,7 +106,7 @@ export const STEPS: TutStep[] = [
     task: 'Advance with the Ember Knights and move them.',
     check: (c) => {
       const u = findUnit(c.g, U.knights);
-      return !!u && u.moveDone;
+      return (!!u && u.moveDone) || past(c, 1, 'movement');
     },
     highlight: 'advance',
   },
@@ -106,7 +119,7 @@ export const STEPS: TutStep[] = [
       'Then end the Movement phase.',
     ],
     task: 'Move the Castellan, then end the Movement phase.',
-    check: (c) => c.g.phase === 'shooting' || c.g.phase === 'charge' || c.g.round > 1,
+    check: (c) => past(c, 1, 'movement'),
     highlight: 'end',
   },
   {
@@ -116,8 +129,8 @@ export const STEPS: TutStep[] = [
       'Select the Oathsworn and HOVER an enemy unit. A green line means a clear shot; yellow means the target is in cover (+1 to its save); red means you cannot see it.',
       'The ATTACK PREVIEW in the right panel shows the dice you need and the expected damage. Click the enemy to open fire!',
     ],
-    task: 'Shoot at an enemy unit with the Oathsworn.',
-    check: (c) => c.last?.action.type === 'shoot' && c.last.action.unitId === U.wardens,
+    task: 'Shoot at an enemy unit.',
+    check: (c) => (c.last?.action.type === 'shoot' && c.last.by === 0) || past(c, 1, 'shooting'),
   },
   {
     id: 'dice',
@@ -128,6 +141,7 @@ export const STEPS: TutStep[] = [
       '③ SAVE: the target rolls its armour save, made worse by AP. A 5+ save against AP-1 becomes 6+.',
       '④ DAMAGE: each failed save deals the weapon\'s Damage to one model.',
     ],
+    check: (c) => past(c, 1, 'shooting'),
   },
   {
     id: 'los',
@@ -137,7 +151,7 @@ export const STEPS: TutStep[] = [
       'Fire with any unit that has a clear shot — the Castellan\'s Relic Carbine is deadly. When you are done, end the Shooting phase.',
     ],
     task: 'End the Shooting phase.',
-    check: (c) => c.g.phase === 'charge' || c.g.phase === 'fight' || c.g.round > 1 || c.g.active === 1,
+    check: (c) => past(c, 1, 'shooting'),
     highlight: 'end',
   },
   {
@@ -148,7 +162,7 @@ export const STEPS: TutStep[] = [
       'Your units are probably too far away this turn. End the Charge phase.',
     ],
     task: 'End the Charge phase.',
-    check: (c) => c.g.phase === 'fight' || c.g.active === 1 || c.g.round > 1,
+    check: (c) => past(c, 1, 'charge'),
     highlight: 'end',
   },
   {
@@ -156,7 +170,7 @@ export const STEPS: TutStep[] = [
     title: 'Fight phase',
     body: ['Units within 1" of each other (Engagement Range) fight here with melee weapons. No one is in combat yet — end your turn.'],
     task: 'End your turn.',
-    check: (c) => c.g.active === 1 || c.g.round > 1,
+    check: (c) => past(c, 1, 'fight'),
     highlight: 'end',
   },
   {
@@ -188,8 +202,8 @@ export const STEPS: TutStep[] = [
       'Time for the Ember Knights to earn their name. Move them within 12" of an enemy (but not within 1"), skip shooting, then CHARGE in the Charge phase.',
       'Their Searing Glaives have LANCE: +1 to Wound on the turn they charge. Hover a target in the Charge phase to see the odds.',
     ],
-    task: 'Successfully charge an enemy with any unit (or reach round 3).',
-    check: (c) => c.g.units.some((u) => u.owner === 0 && u.charged) || c.g.round > 2,
+    task: 'Make a successful charge with any unit.',
+    check: (c) => c.g.units.some((u) => u.owner === 0 && u.charged) || past(c, 2, 'charge'),
   },
   {
     id: 'fight2',
@@ -198,8 +212,8 @@ export const STEPS: TutStep[] = [
       'Units that charged FIGHT FIRST. Select your unit, then click the enemy you are engaged with.',
       'Melee uses Weapon Skill (WS) instead of BS, but otherwise follows the same Hit → Wound → Save → Damage sequence.',
     ],
-    task: 'Fight with one of your units (or reach round 3).',
-    check: (c) => (c.last?.action.type === 'fight' && c.last.by === 0) || c.g.round > 2,
+    task: 'Fight with one of your units.',
+    check: (c) => (c.last?.action.type === 'fight' && c.last.by === 0) || past(c, 2, 'fight'),
   },
   {
     id: 'strats',
@@ -209,6 +223,7 @@ export const STEPS: TutStep[] = [
       '• Tactical Re-roll (1 CP) — re-roll a failed charge or an Advance roll.  • Frag Volley (1 CP) — grenades: six dice, 4+ = mortal wound.  • Hold Fast! (1 CP) — ignore a failed Battle-shock test.  • Counter-strike (2 CP) — fight out of turn in the Fight phase.',
       'Look for the buttons with a CP cost in the action bar.',
     ],
+    check: (c) => past(c, 3, 'command'),
   },
   {
     id: 'done',
@@ -223,9 +238,8 @@ export const STEPS: TutStep[] = [
 
 interface TutState {
   step: number;
-  ack: boolean; // user acknowledged a holdAI step
+  ack: boolean; // the recruit released the enemy's first turn
   done: boolean; // tutorial finished → normal coach
-  aiHold: boolean;
   setStep: (n: number) => void;
   next: () => void;
   finish: () => void;
@@ -236,19 +250,24 @@ export const useTutorial = create<TutState>((set, get) => ({
   step: 0,
   ack: false,
   done: false,
-  aiHold: false,
-  setStep: (n) => {
-    const s = STEPS[n];
-    set({ step: n, ack: false, aiHold: !!s?.holdAI });
-  },
+  setStep: (n) => set({ step: n }),
   next: () => {
     const n = get().step + 1;
     if (n >= STEPS.length) get().finish();
     else get().setStep(n);
   },
-  finish: () => set({ done: true, aiHold: false }),
-  acknowledge: () => set({ ack: true, aiHold: false }),
+  finish: () => set({ done: true }),
+  acknowledge: () => set({ ack: true }),
 }));
+
+/** First lesson after `from` whose goal is not met yet (lessons the player already played past are skipped). */
+export function firstOpenStep(from: number, c: TutCtx): number {
+  for (let i = from; i < STEPS.length; i++) {
+    const s = STEPS[i];
+    if (s.final || !s.check || !s.check(c)) return i;
+  }
+  return STEPS.length - 1;
+}
 
 export function tutorialConfig(): GameConfig {
   return {
@@ -291,7 +310,7 @@ export function tutorialState(): GameState {
 }
 
 export function startTutorial() {
-  useTutorial.setState({ step: 0, ack: false, done: false, aiHold: false });
+  useTutorial.setState({ step: 0, ack: false, done: false });
   const s = tutorialState();
   useStore.getState().updateSettings({ coach: true });
   useStore.getState().startGame(s.config, 'tutorial', [0], s);

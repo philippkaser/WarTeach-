@@ -88,7 +88,7 @@ export function MenuScene() {
     { id: 'gilded_lancers', a: 5.95, r: 3.3 },
   ];
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ position: [4.5, 4.2, 11.5], fov: 36 }}>
+    <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [4.5, 4.2, 11.5], fov: 36 }}>
       <color attach="background" args={['#0c0a09']} />
       <fog attach="fog" args={['#0c0a09', 14, 30]} />
       <Lights />
@@ -123,7 +123,7 @@ export function UnitPreview({ dsId }: { dsId: string }) {
   const h = MODEL_HEIGHT[ds.modelKind];
   const dist = Math.max(4.5, span * 2.3 + h * 1.2);
   return (
-    <Canvas shadows dpr={[1, 2]} camera={{ position: [0, dist * 0.55, dist], fov: 35 }} key={dsId}>
+    <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [0, dist * 0.55, dist], fov: 35 }} key={dsId}>
       <color attach="background" args={['#120f0c']} />
       <Lights />
       <Turntable speed={0.3}>

@@ -458,6 +458,7 @@ a {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  z-index: 50; /* above in-world labels */
 }
 .hud > * {
   pointer-events: auto;
@@ -585,9 +586,9 @@ a {
 .coach {
   position: absolute;
   left: 10px;
-  top: 60px;
+  top: 96px;
   width: 300px;
-  max-height: calc(100vh - 250px);
+  max-height: calc(100vh - 290px);
   overflow-y: auto;
   padding: 14px 16px;
 }
@@ -645,7 +646,7 @@ a {
 .unit-panel {
   position: absolute;
   right: 10px;
-  top: 60px;
+  top: 96px;
   width: 360px;
   max-height: calc(100vh - 200px);
   overflow-y: auto;
@@ -1592,8 +1593,10 @@ a {
 .tut {
   position: absolute;
   left: 10px;
-  top: 60px;
+  top: 96px;
   width: 340px;
+  max-height: calc(100vh - 290px);
+  overflow-y: auto;
   padding: 16px 18px;
   border-color: var(--gold);
   box-shadow: 0 0 0 1px rgba(214, 162, 74, 0.3), 0 0 40px rgba(214, 162, 74, 0.15), var(--shadow);
@@ -1681,4 +1684,9 @@ a {
 }
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+input[type='range'],
+input[type='checkbox'] {
+  accent-color: var(--gold);
 }
